@@ -1,0 +1,7 @@
+# Local rendered config (may contain user-specific paths / secrets)
+boot-noti.conf
+
+# Editor / OS
+*.swp
+*.swo
+.DS_Store

@@ -1,0 +1,11 @@
+[Unit]
+Description=boot-noti — notify and run a payload on boot, capped at N runs
+After=network-online.target sshd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/boot-noti
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,40 @@
+#!/bin/bash
+# boot-noti — run a payload on boot up to N times, notify, then auto-disable.
+# Sourced config at $BOOT_NOTI_CONFIG (default /etc/boot-noti.conf) supplies:
+#   MAX, PAYLOAD, NOTIFY_CMD, optional exported env (e.g., NOTI_CONFIG).
+set -u
+
+CONFIG=${BOOT_NOTI_CONFIG:-/etc/boot-noti.conf}
+COUNTER=${BOOT_NOTI_COUNTER:-/var/lib/boot-noti.count}
+SERVICE=${BOOT_NOTI_SERVICE:-boot-noti.service}
+
+# Defaults — overridable by config.
+MAX=10
+PAYLOAD=""
+NOTIFY_CMD="noti send"
+
+if [ -r "$CONFIG" ]; then
+    # shellcheck disable=SC1090
+    . "$CONFIG"
+fi
+
+mkdir -p "$(dirname "$COUNTER")"
+n=$(cat "$COUNTER" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "$COUNTER"
+
+# Split NOTIFY_CMD into argv so e.g. "noti send" → ["noti","send"].
+read -ra _notify <<< "$NOTIFY_CMD"
+
+# Notification + self-disable MUST happen before payload, because payload
+# may call shutdown/reboot and otherwise the disable step would race.
+"${_notify[@]}" "🟢 $(hostname) boot ${n}/${MAX} starting @ $(date '+%F %T %Z')"
+
+if [ "$n" -ge "$MAX" ]; then
+    systemctl disable "$SERVICE"
+    "${_notify[@]}" "🛑 $(hostname) boot-noti auto-disabled (final run ${MAX}/${MAX})"
+fi
+
+if [ -n "$PAYLOAD" ] && [ -x "$PAYLOAD" ]; then
+    exec "$PAYLOAD"
+fi

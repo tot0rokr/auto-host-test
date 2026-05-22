@@ -1,0 +1,58 @@
+#!/bin/bash
+# boot-noti installer. Idempotent. Requires root (auto-elevates via sudo).
+set -euo pipefail
+
+SRC=$(cd "$(dirname "$0")" && pwd)
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Re-running with sudo..."
+    exec sudo -E "$0" "$@"
+fi
+
+# Detect the user who invoked sudo, so we can point NOTI_CONFIG at their ~/.
+INVOKER=${SUDO_USER:-$(id -un)}
+INVOKER_HOME=$(getent passwd "$INVOKER" | cut -d: -f6)
+if [ -z "$INVOKER_HOME" ]; then
+    INVOKER_HOME=/root
+fi
+
+install -m 0755 "$SRC/boot-noti"         /usr/local/bin/boot-noti
+install -m 0644 "$SRC/boot-noti.service" /etc/systemd/system/boot-noti.service
+
+if [ ! -f /etc/boot-noti.conf ]; then
+    sed "s|@INVOKER_HOME@|$INVOKER_HOME|g" "$SRC/boot-noti.conf.example" \
+        > /etc/boot-noti.conf
+    chmod 0644 /etc/boot-noti.conf
+    echo "Wrote /etc/boot-noti.conf (defaults; edit MAX/PAYLOAD/NOTIFY_CMD as needed)."
+else
+    echo "/etc/boot-noti.conf already exists — left in place."
+fi
+
+if [ ! -f /usr/local/bin/boot-noti-payload ]; then
+    install -m 0755 "$SRC/payload.sh.example" /usr/local/bin/boot-noti-payload
+    echo "Installed placeholder payload at /usr/local/bin/boot-noti-payload"
+    echo "  (edit it before relying on it for real work)"
+fi
+
+systemctl daemon-reload
+systemctl enable boot-noti.service
+
+cat <<EOF
+
+Installed.
+
+  Wrapper:  /usr/local/bin/boot-noti
+  Unit:     /etc/systemd/system/boot-noti.service
+  Config:   /etc/boot-noti.conf
+  Payload:  /usr/local/bin/boot-noti-payload
+  Counter:  /var/lib/boot-noti.count (created on first run)
+
+Test now (no reboot needed):
+  sudo systemctl start boot-noti.service
+  journalctl -u boot-noti.service -n 30 --no-pager
+
+Reset counter:        sudo rm -f /var/lib/boot-noti.count
+Disable early:        sudo systemctl disable boot-noti.service
+Uninstall:            sudo $SRC/uninstall            # keeps /etc/boot-noti.conf
+                      sudo $SRC/uninstall --purge    # removes config too
+EOF

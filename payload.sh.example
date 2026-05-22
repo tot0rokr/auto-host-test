@@ -1,0 +1,11 @@
+#!/bin/bash
+# Example boot-noti payload. Runs as root after the notification fires.
+# Replace this with whatever you want to happen on each boot.
+#
+# If the payload triggers shutdown/reboot, that's fine: the wrapper has
+# already sent the "boot N/M starting" notification and (on the final run)
+# self-disabled the service before reaching this script.
+
+set -e
+
+echo "boot-noti payload placeholder — edit /usr/local/bin/boot-noti-payload"

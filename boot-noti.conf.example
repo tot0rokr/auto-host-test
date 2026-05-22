@@ -1,0 +1,20 @@
+# /etc/boot-noti.conf — boot-noti settings.
+# Sourced as a shell file by /usr/local/bin/boot-noti, so quoting rules apply.
+
+# Maximum number of boots to run before the service auto-disables itself.
+MAX=10
+
+# Optional payload script — runs AFTER the notification, with root privileges.
+# Leave empty to send notification only.
+# Safe to call shutdown/reboot here: the wrapper has already sent the noti
+# and self-disabled (if final run) before the payload starts.
+PAYLOAD=/usr/local/bin/boot-noti-payload
+
+# Command used to send a notification. The wrapper appends the message as the
+# last argument. Word-split, so "noti send" becomes ["noti","send"].
+# Any command that accepts a single message argument works (curl, slackcli, ...).
+NOTIFY_CMD="noti send"
+
+# Notifiers that read a per-user config (e.g., noti reads ~/.noti.conf) won't
+# find it under root — point at the right file explicitly. Comment out if N/A.
+export NOTI_CONFIG=@INVOKER_HOME@/.noti.conf
